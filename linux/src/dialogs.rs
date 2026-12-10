@@ -468,6 +468,7 @@ pub fn settings(app: &A) {
     path.set_selectable(true);
     body.append(&path);
     body.append(&ui::lbl("A JSON backup is written to Backups beside it once a day.", "dim small"));
+    cloudflare_sync(app, &body);
 
     let archived: Vec<Project> =
         app.store.projects(true).unwrap_or_default().into_iter().filter(|p| p.archived).collect();
@@ -488,6 +489,64 @@ pub fn settings(app: &A) {
         body.append(&row);
     }
     window.present();
+}
+
+/// Settings' Cloudflare D1 part: each field saves as it changes; the sync itself runs in `sync`.
+fn cloudflare_sync(app: &A, body: &gtk::Box) {
+    body.append(&ui::lbl("Cloudflare sync", "strong"));
+    let config = app.sync.config.borrow().clone();
+    let on = gtk::Switch::new();
+    on.set_active(config.enabled);
+    on.set_halign(gtk::Align::Start);
+    let a = app.clone();
+    on.connect_active_notify(move |on| {
+        a.sync.config.borrow_mut().enabled = on.is_active();
+        a.sync.save();
+    });
+    body.append(&field("Sync", &on));
+
+    let account = gtk::Entry::new();
+    account.set_text(&config.account);
+    let database = gtk::Entry::new();
+    database.set_text(&config.database);
+    database.set_placeholder_text(Some("D1 database id"));
+    let token = gtk::PasswordEntry::new();
+    token.set_text(&config.token);
+    token.set_show_peek_icon(true);
+    let save = {
+        let (a, account, database, token) = (app.clone(), account.clone(), database.clone(), token.clone());
+        move || {
+            {
+                let mut config = a.sync.config.borrow_mut();
+                config.account = account.text().trim().to_string();
+                config.database = database.text().trim().to_string();
+                config.token = token.text().trim().to_string();
+            }
+            a.sync.save();
+        }
+    };
+    let s = save.clone();
+    account.connect_changed(move |_| s());
+    let s = save.clone();
+    database.connect_changed(move |_| s());
+    token.connect_changed(move |_| save());
+    body.append(&field("Account id", &account));
+    body.append(&field("Database", &database));
+    body.append(&field("API token", &token));
+
+    let row = ui::hbox(8);
+    let status = ui::wrapped(&app.sync.status(), "dim small", 36);
+    status.set_hexpand(true);
+    status.set_xalign(0.0);
+    app.sync.label.replace(status.downgrade());
+    row.append(&status);
+    let a = app.clone();
+    row.append(&ui::text_button("Sync now", "pill", move || crate::sync::run(&a, None)));
+    body.append(&row);
+    body.append(&ui::lbl(
+        "The token needs D1 Edit. It is kept beside the data file, readable only by you, never in exports.",
+        "dim small",
+    ));
 }
 
 pub fn export(app: &A, project: Option<Project>) {

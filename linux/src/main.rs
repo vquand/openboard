@@ -12,6 +12,7 @@ mod pages;
 mod panel;
 mod pickers;
 mod sidebar;
+mod sync;
 mod ui;
 
 use std::cell::{Cell, RefCell};
@@ -128,6 +129,8 @@ pub struct App {
     /// A project as the theme editor has it now, shown in place of the stored one until it closes.
     /// A project that isn't created yet has no id.
     pub preview: RefCell<Option<Project>>,
+    /// Cloudflare D1 sync, off unless set up in Settings.
+    pub sync: sync::Sync,
     css: gtk::CssProvider,
     last_css: RefCell<String>,
     pending: Cell<bool>,
@@ -394,7 +397,7 @@ impl App {
         }
     }
 
-    fn backups(&self) -> PathBuf {
+    pub fn backups(&self) -> PathBuf {
         Path::new(&self.store_path).parent().unwrap_or(Path::new(".")).join("Backups")
     }
 
@@ -526,6 +529,7 @@ fn build(application: &gtk::Application) {
     let mut state = State::default();
     load_settings(&mut state);
     assets::ensure_icon(&state.icon);
+    let sync = sync::Sync::new(&store_path);
     let app = Rc::new(App {
         store,
         store_path,
@@ -540,6 +544,7 @@ fn build(application: &gtk::Application) {
         scroll: RefCell::default(),
         panel_key: RefCell::default(),
         preview: RefCell::default(),
+        sync,
         css,
         last_css: RefCell::default(),
         pending: Cell::new(false),
@@ -628,7 +633,7 @@ fn build(application: &gtk::Application) {
     win.add_controller(keys);
 
     // Agents write through their own connection; `data_version` moves only then. One cheap query a
-    // second while the window exists, and a backup check once an hour.
+    // second while the window exists, a backup check once an hour, and the sync's own check.
     let a = app.clone();
     let ticks = Cell::new(0u32);
     glib::timeout_add_seconds_local(1, move || {
@@ -638,6 +643,7 @@ fn build(application: &gtk::Application) {
         if ticks.replace(ticks.get() + 1).is_multiple_of(3600) {
             a.back_up_if_due();
         }
+        sync::tick(&a);
         glib::ControlFlow::Continue
     });
 

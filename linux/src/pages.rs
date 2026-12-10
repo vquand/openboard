@@ -15,20 +15,61 @@ use crate::{A, Filter, State, View, dialogs};
 pub fn build(app: &A) {
     ui::clear(&app.page);
     let s = app.st.borrow();
+    // The card is two parts: the header strip and the body under it. The window buttons sit beside
+    // the strip, on the window background, so the strip stops short of them; a fillet curves the
+    // strip into the body there. With the task panel open, the buttons sit above the panel instead.
+    let frame = ui::vbox(0);
+    frame.add_css_class("ob-frame");
+    if !s.sidebar_shown() {
+        frame.add_css_class("ob-full");
+    }
+    frame.set_vexpand(true);
+    let top = ui::hbox(0);
+    let head = ui::vbox(0);
+    head.add_css_class("ob-page");
+    head.add_css_class("ob-top");
+    head.set_hexpand(true);
+    top.append(&head);
     let page = ui::vbox(0);
     page.add_css_class("ob-page");
-    if !s.sidebar_shown() {
-        page.add_css_class("ob-full");
-    }
+    page.add_css_class("ob-body");
     page.set_vexpand(true);
+    // The buttons float over the strip's row, so they never set its height: the strip does. A gap
+    // as wide as the buttons (`island_width`) ends the strip, with the fillet at its foot.
+    let row = gtk::Overlay::new();
+    row.set_child(Some(&top));
+    frame.append(&row);
+    frame.append(&page);
+    // Out of where the last build put it: over the strip's row or above the panel.
+    if let Some(overlay) = app.island.parent().and_downcast::<gtk::Overlay>() {
+        overlay.remove_overlay(&app.island);
+    } else if let Some(slot) = app.island.parent().and_downcast::<gtk::Box>() {
+        slot.remove(&app.island);
+    }
+    let panel_open = s.selected.as_ref().is_some_and(|id| s.tasks.iter().any(|t| &t.id == id));
+    if panel_open {
+        app.island_slot.append(&app.island);
+    } else {
+        let gap = ui::hbox(0);
+        app.island_width.add_widget(&gap);
+        let fillet = ui::hbox(0);
+        fillet.add_css_class("ob-fillet");
+        fillet.set_halign(gtk::Align::Start);
+        fillet.set_valign(gtk::Align::End);
+        gap.append(&fillet);
+        top.append(&gap);
+        row.add_overlay(&app.island);
+        page.add_css_class("ob-notched");
+    }
+    app.island_slot.set_visible(panel_open);
     let project = s.projects.iter().find(|p| p.id == s.pid);
     match (s.view, project) {
         (View::Home, _) => page.append(&home(app, &s)),
         (_, None) => page.append(&welcome(app)),
-        (View::Overview, Some(p)) => shell(&page, app, p, "grid", "Overview", None, overview(&s)),
+        (View::Overview, Some(p)) => shell((&head, &page), app, p, "grid", "Overview", None, overview(&s)),
         (View::Items, Some(p)) => {
             let body = if s.list { list(app, &s, p) } else { board(app, &s, p) };
-            shell(&page, app, p, "layers", "Work items", Some(items_bar(app, &s)), body)
+            shell((&head, &page), app, p, "layers", "Work items", Some(items_bar(app, &s)), body)
         }
         (View::Modules, Some(p)) => {
             let a = app.clone();
@@ -40,7 +81,7 @@ pub fn build(app: &A) {
                 });
             });
             let bar = bar("cube", "Modules", s.modules.len(), vec![add.upcast()]);
-            shell(&page, app, p, "cube", "Modules", Some(bar), modules(app, &s))
+            shell((&head, &page), app, p, "cube", "Modules", Some(bar), modules(app, &s))
         }
         (View::Labels, Some(p)) => {
             let a = app.clone();
@@ -55,16 +96,17 @@ pub fn build(app: &A) {
                 });
             });
             let bar = bar("tag", "Labels", s.labels.len(), vec![add.upcast()]);
-            shell(&page, app, p, "tag", "Labels", Some(bar), labels(app, &s))
+            shell((&head, &page), app, p, "tag", "Labels", Some(bar), labels(app, &s))
         }
-        (View::Archived, Some(p)) => shell(&page, app, p, "archive", "Archived", None, archived(app, p)),
+        (View::Archived, Some(p)) => shell((&head, &page), app, p, "archive", "Archived", None, archived(app, p)),
     }
-    app.page.append(&page);
+    app.page.append(&frame);
 }
 
-/// The page header (project, then the tab), an optional toolbar, and the body.
+/// The page header (project, then the tab) in the header strip `top`; an optional toolbar and
+/// the body in `page`.
 fn shell(
-    page: &gtk::Box,
+    (top, page): (&gtk::Box, &gtk::Box),
     app: &A,
     project: &Project,
     icon: &'static str,
@@ -90,7 +132,7 @@ fn shell(
     head.append(&ui::lbl(title, "dim"));
     head.append(&ui::spacer());
     head.append(&ui::menu_button(&ui::icon("dots"), "Project", dialogs::project_items(app, project)));
-    page.append(&head);
+    top.append(&head);
     if let Some(toolbar) = toolbar {
         page.append(&toolbar);
     }

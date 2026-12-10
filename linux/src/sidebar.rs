@@ -30,19 +30,11 @@ pub fn build(app: &A) {
     ui::clear(bar);
     let s = app.st.borrow();
 
-    // Window buttons and the app name; dragging here moves the window.
-    let top = ui::vbox(6);
-    let controls = ui::hbox(0);
-    controls.set_height_request(26);
-    let lights = gtk::WindowControls::new(gtk::PackType::Start);
-    lights.add_css_class("ob-lights");
-    lights.set_valign(gtk::Align::Center);
-    controls.append(&lights);
-    top.append(&controls);
+    // The app icon chosen in Settings and the app name; dragging here moves the window.
     let brand = ui::hbox(8);
     brand.set_margin_start(8);
-    brand.set_margin_bottom(8);
-    // The app icon chosen in Settings, as the Mac app shows its own.
+    brand.set_margin_top(10);
+    brand.set_margin_bottom(14);
     match crate::assets::icon_texture(&s.icon) {
         Some(texture) => {
             let logo = gtk::Image::from_paintable(Some(&texture));
@@ -53,9 +45,8 @@ pub fn build(app: &A) {
         None => brand.append(&ui::icon("kanban")),
     }
     brand.append(&ui::lbl("OpenBoard", "brand"));
-    top.append(&brand);
     let handle = gtk::WindowHandle::new();
-    handle.set_child(Some(&top));
+    handle.set_child(Some(&brand));
     bar.append(&handle);
 
     let a = app.clone();

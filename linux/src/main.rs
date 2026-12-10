@@ -116,6 +116,10 @@ pub struct App {
     pub sidebar: gtk::Box,
     pub page: gtk::Box,
     pub panel: gtk::Box,
+    /// The window buttons, and the place above the task panel they move to while it is open.
+    pub island: gtk::WindowHandle,
+    pub island_slot: gtk::Box,
+    pub island_width: gtk::SizeGroup,
     pub st: RefCell<State>,
     /// Scroll positions by name, so a rebuilt board stays where it was.
     pub scroll: RefCell<HashMap<String, gtk::Adjustment>>,
@@ -471,10 +475,23 @@ fn build(application: &gtk::Application) {
         .default_height(800)
         .build();
     win.add_css_class("ob-ob");
-    // A hidden title bar: the sidebar carries the window buttons and drags the window, as on the Mac.
+    // No title bar: the page card reaches the top of the window. The sidebar carries the app name,
+    // and the window buttons sit on an island of window background beside the card's header
+    // (`pages::build` places it there, or above the task panel when that is open).
     let no_title = ui::hbox(0);
     no_title.set_visible(false);
     win.set_titlebar(Some(&no_title));
+    let controls = gtk::WindowControls::new(gtk::PackType::End);
+    // GNOME's default layout shows only close; minimize and maximize were asked for.
+    controls.set_decoration_layout(Some(":minimize,maximize,close"));
+    let island = gtk::WindowHandle::new();
+    island.set_child(Some(&controls));
+    island.add_css_class("ob-island");
+    island.set_halign(gtk::Align::End);
+    island.set_valign(gtk::Align::Center);
+    // Keeps the gap that ends the header strip as wide as the buttons; gaps leave it as they go.
+    let island_width = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
+    island_width.add_widget(&island);
 
     let root = ui::hbox(0);
     let sidebar = ui::vbox(0);
@@ -489,7 +506,11 @@ fn build(application: &gtk::Application) {
     panel.set_hexpand(false);
     root.append(&sidebar);
     root.append(&page);
-    root.append(&panel);
+    let island_slot = ui::vbox(0);
+    let side = ui::vbox(0);
+    side.append(&island_slot);
+    side.append(&panel);
+    root.append(&side);
     win.set_child(Some(&root));
 
     let css = gtk::CssProvider::new();
@@ -512,6 +533,9 @@ fn build(application: &gtk::Application) {
         sidebar,
         page,
         panel,
+        island,
+        island_slot,
+        island_width,
         st: RefCell::new(state),
         scroll: RefCell::default(),
         panel_key: RefCell::default(),

@@ -36,4 +36,18 @@ Categories=Office;ProjectManagement;
 StartupWMClass=$id
 DESKTOP
 
+# GNOME finds icons through hicolor's icon-theme.cache when there is one; a cache written before
+# the icon was added hides it, and the launcher shows the generic icon. Rebuild an existing cache
+# only: a new one would hide icons other apps add later without rebuilding it, and without a cache
+# GTK reads the folders directly.
+if [ -f "$data/icons/hicolor/icon-theme.cache" ]; then
+  for tool in gtk-update-icon-cache gtk4-update-icon-cache; do
+    if command -v "$tool" >/dev/null 2>&1; then
+      "$tool" -f -t -q "$data/icons/hicolor" || true
+      break
+    fi
+  done
+fi
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$data/applications" || true
+
 echo "installed $bin/openboard"

@@ -15,8 +15,12 @@ popover > contents, popover > arrow { background-color: @card_bg; color: @page_f
 .ob-dim { opacity: 0.6; }
 .ob-small { font-size: 11px; }
 
-.ob-page { background: linear-gradient(135deg, @page_a, @page_bg, @page_c); color: @page_fg; border-radius: 12px; margin: 8px 8px 8px 0; }
-.ob-page.ob-full { margin-left: 8px; }
+.ob-frame { margin: 8px 8px 8px 0; }
+.ob-frame.ob-full { margin-left: 8px; }
+.ob-page { background: linear-gradient(135deg, @page_a, @page_bg, @page_c); color: @page_fg; }
+.ob-page.ob-top { border-radius: 12px 12px 0 0; min-height: 48px; }
+.ob-page.ob-body { border-radius: 0 0 12px 12px; }
+.ob-page.ob-body.ob-notched { border-top-right-radius: 12px; }
 .ob-page-head { padding: 12px 18px; border-bottom: 1px solid @border; }
 .ob-title { font-weight: 700; font-size: 16px; }
 .ob-h1 { font-weight: 700; font-size: 26px; }
@@ -65,17 +69,10 @@ progressbar > trough, progressbar > trough > progress { min-height: 5px; border-
 progressbar > trough > progress { background: @accent; }
 progressbar > trough { background: alpha(currentColor, 0.12); }
 
-/* The window buttons as on the Mac: three small colored dots. */
-windowcontrols.ob-lights { margin: 6px 0 0 6px; }
-windowcontrols.ob-lights > button {
-  min-width: 12px; min-height: 12px; padding: 0; margin: 0 4px; border-radius: 9999px;
-  border: none; box-shadow: none; background: alpha(currentColor, 0.25);
-}
-windowcontrols.ob-lights > button > image { -gtk-icon-size: 8px; opacity: 0; color: black; }
-windowcontrols.ob-lights:hover > button > image { opacity: 0.6; }
-windowcontrols.ob-lights > button.close { background: #ff5f57; }
-windowcontrols.ob-lights > button.minimize { background: #febc2e; }
-windowcontrols.ob-lights > button.maximize { background: #28c840; }
+/* The window buttons on the window background, beside the header strip or above the task panel.
+   The fillet under them curves the strip into the card's body. */
+.ob-island { color: @sb_fg; padding: 0 4px 0 12px; }
+.ob-fillet { min-width: 12px; min-height: 12px; background: radial-gradient(circle at 100% 0, transparent 11.5px, @page_bg 12px); }
 
 /* Keyboard focus on rows and cards, compact cards, and a menu button whose menu is in effect. */
 .ob-row:focus-visible, .ob-card:focus-visible, .ob-lrow:focus-visible, .ob-inner:focus-visible {
